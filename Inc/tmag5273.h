@@ -207,7 +207,6 @@ typedef enum
 typedef enum
 {
     TMAG5273_MAG_CH_OFF = 0x0,
-
     TMAG5273_MAG_CH_X   = 0x1,
     TMAG5273_MAG_CH_Y   = 0x2,
     TMAG5273_MAG_CH_XY  = 0x3,

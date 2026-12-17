@@ -46,7 +46,7 @@ void TMAG5273_GetDefaultConfig(TMAG5273_Handle_t *htmag)
 	    /* DEVICE_CONFIG_1 */
 	    htmag->Init.CRC_Enabled = TMAG5273_CRC_DISABLED;
 	    htmag->Init.TempCompensation = TMAG5273_TEMPCO_NO_COMPENSATION;
-	    htmag->Init.Averaging = TMAG5273_CONV_AVG_32X;
+	    htmag->Init.Averaging = TMAG5273_CONV_AVG_1X;
 	    htmag->Init.I2C_ReadMode = TMAG5273_I2C_RD_STANDARD;
 
 	    /* DEVICE_CONFIG_2 */
@@ -57,7 +57,7 @@ void TMAG5273_GetDefaultConfig(TMAG5273_Handle_t *htmag)
 	    htmag->Init.OperatingMode = TMAG5273_MODE_CONTINUOUS;
 
 	    /* SENSOR_CONFIG_1 */
-	    htmag->Init.MagneticChannels = TMAG5273_MAG_CH_X;
+	    htmag->Init.MagneticChannels = TMAG5273_MAG_CH_XYZ;
 	    htmag->Init.SleepTime = TMAG5273_SLEEPTIME_1MS;
 
 	    /* SENSOR_CONFIG_2 */
@@ -157,13 +157,6 @@ TMAG5273_Status_t TMAG5273_Init(TMAG5273_Handle_t *htmag) {
 	    return TMAG5273_ERROR_ID_MODEL;
 	}
 
-
-	/* Validate configuration */
-	/* TODO */
-
-	/* Check device communication */
-	/* TODO */
-
 	/* Configure device registers */
 	/* Apply device configuration */
 
@@ -193,7 +186,7 @@ float TMAG5273_ConvertMagnetic(int16_t raw, float range) {
 TMAG5273_Status_t TMAG5273_ReadData(TMAG5273_Handle_t *htmag)
 {
     TMAG5273_Status_t status;
-    uint8_t raw[4];
+    uint8_t raw[8];
 
     if (htmag == NULL)
         return TMAG5273_ERROR_PARAM;
@@ -212,12 +205,17 @@ TMAG5273_Status_t TMAG5273_ReadData(TMAG5273_Handle_t *htmag)
         return status;
 
     /* Reconstruct signed 16-bit values */
-
     uint16_t temp_unsigned =
         ((uint16_t)raw[0] << 8) | raw[1];
 
     uint16_t x_unsigned =
         ((uint16_t)raw[2] << 8) | raw[3];
+
+    uint16_t y_unsigned =
+        ((uint16_t)raw[4] << 8) | raw[5];
+
+    uint16_t z_unsigned =
+        ((uint16_t)raw[6] << 8) | raw[7];
 
     htmag->Data.Temperature_Raw =
         (temp_unsigned & 0x8000U) ?
@@ -229,8 +227,17 @@ TMAG5273_Status_t TMAG5273_ReadData(TMAG5273_Handle_t *htmag)
         (int16_t)((int32_t)x_unsigned - 65536) :
         (int16_t)x_unsigned;
 
-    /* Convert measurements */
+    htmag->Data.y_Raw =
+        (y_unsigned & 0x8000U) ?
+        (int16_t)((int32_t)y_unsigned - 65536) :
+        (int16_t)y_unsigned;
 
+    htmag->Data.z_Raw =
+        (z_unsigned & 0x8000U) ?
+        (int16_t)((int32_t)z_unsigned - 65536) :
+        (int16_t)x_unsigned;
+
+    /* Convert measurements */
     htmag->Data.Temperature_Celsius =
         TMAG5273_ConvertTemperature(
             htmag->Data.Temperature_Raw
@@ -241,6 +248,18 @@ TMAG5273_Status_t TMAG5273_ReadData(TMAG5273_Handle_t *htmag)
             htmag->Data.x_Raw,
             40.0f
         );
+
+    htmag->Data.y_mT =
+           TMAG5273_ConvertMagnetic(
+               htmag->Data.y_Raw,
+               40.0f
+           );
+
+    htmag->Data.z_mT =
+           TMAG5273_ConvertMagnetic(
+               htmag->Data.z_Raw,
+               40.0f
+           );
 
     return TMAG5273_OK;
 }
